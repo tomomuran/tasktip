@@ -1,0 +1,14 @@
+.DS_Store
+/.build
+/Packages
+/.cache
+/.home
+/.serena
+/dist
+/.swiftpm
+/DerivedData
+/xcuserdata
+/CLAUDE.md
+/error_fix.md
+/review_point.md
+.netrc

@@ -1,0 +1,204 @@
+import AppKit
+import Foundation
+import SwiftUI
+
+enum ProjectColorToken: String, Codable, CaseIterable {
+    case blue
+    case green
+    case orange
+    case pink
+    case slate
+
+    var accentColor: Color {
+        switch self {
+        case .blue:
+            return Color(nsColor: .systemBlue)
+        case .green:
+            return Color(nsColor: .systemGreen)
+        case .orange:
+            return Color(nsColor: .systemOrange)
+        case .pink:
+            return Color(nsColor: .systemPink)
+        case .slate:
+            return Color(nsColor: .systemGray)
+        }
+    }
+
+    var nsColor: NSColor {
+        switch self {
+        case .blue:
+            return .systemBlue
+        case .green:
+            return .systemGreen
+        case .orange:
+            return .systemOrange
+        case .pink:
+            return .systemPink
+        case .slate:
+            return .systemGray
+        }
+    }
+
+    static func nextColor(after count: Int) -> ProjectColorToken {
+        let palette = Self.allCases
+        return palette[count % palette.count]
+    }
+}
+
+struct ProjectPreset: Identifiable, Codable, Hashable {
+    var id: UUID
+    var name: String
+    var color: ProjectColorToken
+    var sortOrder: Int
+}
+
+struct TaskItem: Identifiable, Codable, Hashable {
+    var id: UUID
+    var title: String
+    var isCompleted: Bool
+    var isActive: Bool
+    var projectID: UUID?
+    var dueDate: Date?
+    var createdAt: Date
+    var completedAt: Date?
+    var sortOrder: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case isCompleted
+        case isActive
+        case projectID
+        case dueDate
+        case createdAt
+        case completedAt
+        case sortOrder
+    }
+
+    init(
+        id: UUID,
+        title: String,
+        isCompleted: Bool,
+        isActive: Bool,
+        projectID: UUID?,
+        dueDate: Date?,
+        createdAt: Date,
+        completedAt: Date?,
+        sortOrder: Int
+    ) {
+        self.id = id
+        self.title = title
+        self.isCompleted = isCompleted
+        self.isActive = isActive
+        self.projectID = projectID
+        self.dueDate = dueDate
+        self.createdAt = createdAt
+        self.completedAt = completedAt
+        self.sortOrder = sortOrder
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        isCompleted = try container.decode(Bool.self, forKey: .isCompleted)
+        isActive = try container.decodeIfPresent(Bool.self, forKey: .isActive) ?? false
+        projectID = try container.decodeIfPresent(UUID.self, forKey: .projectID)
+        dueDate = try container.decodeIfPresent(Date.self, forKey: .dueDate)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        completedAt = try container.decodeIfPresent(Date.self, forKey: .completedAt)
+        sortOrder = try container.decode(Int.self, forKey: .sortOrder)
+    }
+}
+
+enum PomodoroPhase: String, Codable {
+    case idle
+    case focus
+    case breakPhase = "break"
+
+    var title: String {
+        switch self {
+        case .idle:
+            return "待機中"
+        case .focus:
+            return "集中"
+        case .breakPhase:
+            return "休憩"
+        }
+    }
+}
+
+struct PomodoroState: Codable {
+    static let focusDuration = 25 * 60
+    static let breakDuration = 5 * 60
+
+    var phase: PomodoroPhase
+    var isRunning: Bool
+    var remainingSeconds: Int
+    var endDate: Date?
+    var activeTaskID: UUID?
+
+    static var idle: PomodoroState {
+        PomodoroState(
+            phase: .idle,
+            isRunning: false,
+            remainingSeconds: Self.focusDuration,
+            endDate: nil,
+            activeTaskID: nil
+        )
+    }
+}
+
+struct PersistedAppState: Codable {
+    var projects: [ProjectPreset]
+    var tasks: [TaskItem]
+    var selectedProjectID: UUID?
+    var pomodoro: PomodoroState
+}
+
+extension Int {
+    var mmssString: String {
+        let minutes = self / 60
+        let seconds = self % 60
+        return String(format: "%02d:%02d", minutes, seconds)
+    }
+}
+
+extension TaskItem {
+    func dueDateLabel(referenceDate: Date = .now) -> String {
+        guard let dueDate else { return "期限なし" }
+
+        let calendar = Calendar.current
+        if calendar.isDateInToday(dueDate) {
+            return "今日"
+        }
+
+        if calendar.isDateInTomorrow(dueDate) {
+            return "明日"
+        }
+
+        return dueDate.formatted(.dateTime.month(.abbreviated).day())
+    }
+
+    func dueDateColor(referenceDate: Date = .now) -> Color {
+        guard let dueDate else { return .secondary }
+
+        let calendar = Calendar.current
+        if calendar.startOfDay(for: dueDate) < calendar.startOfDay(for: referenceDate) {
+            return .red
+        }
+
+        if calendar.isDateInToday(dueDate) {
+            return .orange
+        }
+
+        return .secondary
+    }
+}
+
+extension String {
+    func menuBarEllipsized(maxCharacters: Int = 8) -> String {
+        guard count > maxCharacters else { return self }
+        return String(prefix(maxCharacters - 1)) + "…"
+    }
+}
