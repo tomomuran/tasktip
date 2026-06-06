@@ -201,12 +201,21 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     private func isPopoverClick(locationInWindow: NSPoint, window: NSWindow?) -> Bool {
         guard let popoverWindow = popover.contentViewController?.view.window,
-              window === popoverWindow else {
+              let window else {
             return false
         }
 
-        let contentPoint = popoverWindow.contentView?.convert(locationInWindow, from: nil) ?? locationInWindow
-        return popoverWindow.contentView?.bounds.contains(contentPoint) ?? false
+        if window === popoverWindow {
+            let contentPoint = popoverWindow.contentView?.convert(locationInWindow, from: nil) ?? locationInWindow
+            return popoverWindow.contentView?.bounds.contains(contentPoint) ?? false
+        }
+
+        if isDescendantSheet(window, of: popoverWindow) {
+            let contentPoint = window.contentView?.convert(locationInWindow, from: nil) ?? locationInWindow
+            return window.contentView?.bounds.contains(contentPoint) ?? false
+        }
+
+        return false
     }
 
     private func isPopoverClick(screenPoint: NSPoint) -> Bool {
@@ -214,7 +223,31 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             return false
         }
 
-        return popoverWindow.frame.contains(screenPoint)
+        if popoverWindow.frame.contains(screenPoint) {
+            return true
+        }
+
+        return attachedSheets(of: popoverWindow).contains { $0.frame.contains(screenPoint) }
+    }
+
+    private func isDescendantSheet(_ window: NSWindow, of root: NSWindow) -> Bool {
+        var parent: NSWindow? = window.sheetParent
+        while let current = parent {
+            if current === root { return true }
+            parent = current.sheetParent
+        }
+        return false
+    }
+
+    private func attachedSheets(of root: NSWindow) -> [NSWindow] {
+        var result: [NSWindow] = []
+        var queue: [NSWindow] = root.sheets
+        while let next = queue.first {
+            queue.removeFirst()
+            result.append(next)
+            queue.append(contentsOf: next.sheets)
+        }
+        return result
     }
 
     private func makeControlMenu() -> NSMenu {
