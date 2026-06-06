@@ -13,7 +13,7 @@ struct TaskListSectionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionHeader(title: "Tasks", count: appState.incompleteVisibleTasks.count)
+            sectionHeader(title: "タスク", count: appState.incompleteVisibleTasks.count)
 
             ScrollView {
                 LazyVStack(spacing: 10) {
@@ -26,7 +26,7 @@ struct TaskListSectionView: View {
                     }
 
                     if !completedRows.isEmpty {
-                        sectionHeader(title: "Completed", count: completedRows.count)
+                        sectionHeader(title: "完了", count: completedRows.count)
                             .padding(.top, 10)
 
                         ForEach(completedRows) { row in

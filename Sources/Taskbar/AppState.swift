@@ -245,15 +245,6 @@ final class AppState: ObservableObject {
         persist()
     }
 
-    func cycleProjectColor(_ projectID: UUID) {
-        guard let index = projects.firstIndex(where: { $0.id == projectID }) else { return }
-        let palette = ProjectColorToken.allCases
-        guard let currentIndex = palette.firstIndex(of: projects[index].color) else { return }
-        let nextIndex = palette.index(after: currentIndex)
-        projects[index].color = nextIndex == palette.endIndex ? palette[0] : palette[nextIndex]
-        persist()
-    }
-
     func deleteProject(_ projectID: UUID) {
         projects.removeAll(where: { $0.id == projectID })
         tasks.indices.forEach { index in

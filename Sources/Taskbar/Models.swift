@@ -39,6 +39,21 @@ enum ProjectColorToken: String, Codable, CaseIterable {
         }
     }
 
+    var displayName: String {
+        switch self {
+        case .blue:
+            return "ブルー"
+        case .green:
+            return "グリーン"
+        case .orange:
+            return "オレンジ"
+        case .pink:
+            return "ピンク"
+        case .slate:
+            return "スレート"
+        }
+    }
+
     static func nextColor(after count: Int) -> ProjectColorToken {
         let palette = Self.allCases
         return palette[count % palette.count]

@@ -7,6 +7,7 @@ struct PopoverRootView: View {
     @State private var dueDate = Date()
     @State private var newTaskProjectID: UUID?
     @State private var projectSelectionOverridden = false
+    @State private var isShowingSettings = false
 
     let onClose: () -> Void
     let onQuit: () -> Void
@@ -49,6 +50,10 @@ struct PopoverRootView: View {
         .onChange(of: appState.selectedProjectID) { _, _ in
             syncProjectSelectionWithFilter()
         }
+        .sheet(isPresented: $isShowingSettings) {
+            TasktipSettingsView()
+                .environmentObject(appState)
+        }
     }
 
     private var header: some View {
@@ -62,11 +67,33 @@ struct PopoverRootView: View {
 
             Spacer()
 
-            Button("閉じる", action: onClose)
-                .buttonStyle(SecondaryCapsuleButtonStyle())
+            Button {
+                isShowingSettings = true
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .buttonStyle(IconCircleButtonStyle())
+            .help("設定")
 
-            Button("終了", action: onQuit)
-                .buttonStyle(SecondaryCapsuleButtonStyle())
+            Menu {
+                Button("Tasktipを終了", action: onQuit)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 13, weight: .bold))
+            }
+            .menuStyle(.borderlessButton)
+            .frame(width: 30, height: 30)
+            .background(Color.white.opacity(0.05), in: Circle())
+            .overlay(Circle().stroke(Color.white.opacity(0.1), lineWidth: 1))
+            .help("その他")
+
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+            }
+            .buttonStyle(IconCircleButtonStyle())
+            .help("閉じる")
         }
     }
 
