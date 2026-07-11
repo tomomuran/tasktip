@@ -18,9 +18,15 @@ struct TasktipSettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     projectSection
+
+                    if !appState.archivedProjects.isEmpty {
+                        archivedSection
+                    }
+
                     timerSection
                 }
                 .padding(20)
+                .animation(.spring(response: 0.35, dampingFraction: 0.85), value: appState.projects)
             }
         }
         .frame(width: 520, height: 520)
@@ -75,7 +81,7 @@ struct TasktipSettingsView: View {
             sectionTitle("プロジェクト", subtitle: "表示範囲やタスク移動で使う分類を管理します")
 
             VStack(spacing: 6) {
-                ForEach(appState.projects.sorted(by: { $0.sortOrder < $1.sortOrder })) { project in
+                ForEach(appState.activeProjects) { project in
                     projectRow(project)
                 }
             }
@@ -98,6 +104,59 @@ struct TasktipSettingsView: View {
         }
         .padding(16)
         .cardSurface(cornerRadius: 14)
+    }
+
+    private var archivedSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionTitle("アーカイブ済み", subtitle: "チップや一覧には表示されません。いつでも復元できます")
+
+            VStack(spacing: 6) {
+                ForEach(appState.archivedProjects) { project in
+                    archivedRow(project)
+                }
+            }
+        }
+        .padding(16)
+        .cardSurface(cornerRadius: 14)
+    }
+
+    private func archivedRow(_ project: ProjectPreset) -> some View {
+        HStack(spacing: 10) {
+            controlBox(systemName: "archivebox", fontSize: 11, width: 30)
+
+            Text(project.name)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+
+            Spacer()
+
+            PillLabel(title: "\(incompleteCount(for: project.id))")
+
+            Button("復元") {
+                appState.restoreProject(project.id)
+            }
+            .buttonStyle(CapsuleButtonStyle())
+
+            Button(role: .destructive) {
+                pendingDeleteProject = project
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .buttonStyle(IconButtonStyle(size: 26, isDestructive: true))
+            .accessibilityLabel("プロジェクトを削除")
+            .help("削除")
+        }
+        .modifier(SettingsRowSurface(strokeColor: Theme.cardStroke))
+    }
+
+    private func controlBox(systemName: String, fontSize: CGFloat = 13, width: CGFloat = 28) -> some View {
+        Image(systemName: systemName)
+            .font(.system(size: fontSize, weight: .medium))
+            .foregroundStyle(.secondary)
+            .frame(width: width, height: 26)
+            .background(Theme.controlFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private var timerSection: some View {
@@ -163,15 +222,17 @@ struct TasktipSettingsView: View {
                         beginProjectRename(project)
                     }
 
+                    Button("アーカイブ") {
+                        appState.archiveProject(project.id)
+                    }
+
+                    Divider()
+
                     Button("削除", role: .destructive) {
                         pendingDeleteProject = project
                     }
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 28, height: 26)
-                        .background(Theme.controlFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    controlBox(systemName: "ellipsis")
                 }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
@@ -179,17 +240,12 @@ struct TasktipSettingsView: View {
                 .help("プロジェクト操作")
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(Theme.insetFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(
-                    appState.selectedProjectID == project.id
-                        ? project.color.accentColor.opacity(0.6)
-                        : Theme.cardStroke,
-                    lineWidth: 1
-                )
+        .modifier(
+            SettingsRowSurface(
+                strokeColor: appState.selectedProjectID == project.id
+                    ? project.color.accentColor.opacity(0.6)
+                    : Theme.cardStroke
+            )
         )
     }
 
@@ -267,5 +323,20 @@ struct TasktipSettingsView: View {
     private func commitProjectRename(_ projectID: UUID) {
         appState.renameProject(projectID, name: editingProjectName)
         cancelProjectRename()
+    }
+}
+
+private struct SettingsRowSurface: ViewModifier {
+    let strokeColor: Color
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(Theme.insetFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(strokeColor, lineWidth: 1)
+            )
     }
 }

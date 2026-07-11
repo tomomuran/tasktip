@@ -65,6 +65,11 @@ struct ProjectPreset: Identifiable, Codable, Hashable {
     var name: String
     var color: ProjectColorToken
     var sortOrder: Int
+    var archivedAt: Date?
+
+    var isArchived: Bool {
+        archivedAt != nil
+    }
 }
 
 struct TaskItem: Identifiable, Codable, Hashable {

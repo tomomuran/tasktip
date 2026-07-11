@@ -123,12 +123,15 @@ struct SidebarPanelView: View {
     }
 
     private var projectFilterSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let activeProjects = appState.activeProjects
+        let archivedIncompleteCount = appState.archivedIncompleteCount
+
+        return VStack(alignment: .leading, spacing: 10) {
             Text("プロジェクト")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.secondary)
 
-            ScrollView(showsIndicators: appState.projects.count > 4) {
+            ScrollView(showsIndicators: activeProjects.count > 4) {
                 VStack(spacing: 4) {
                     ProjectFilterRow(
                         title: "すべて",
@@ -139,7 +142,7 @@ struct SidebarPanelView: View {
                         appState.selectProject(nil)
                     }
 
-                    ForEach(appState.sortedProjects) { project in
+                    ForEach(activeProjects) { project in
                         ProjectFilterRow(
                             title: project.name,
                             color: project.color.accentColor,
@@ -153,6 +156,14 @@ struct SidebarPanelView: View {
                 .padding(.vertical, 1)
             }
             .frame(maxHeight: 220)
+
+            // 「すべて」の件数とプロジェクト行の合計が合わない理由を明示する
+            if archivedIncompleteCount > 0 {
+                Text("アーカイブ済みプロジェクトに未完了 \(archivedIncompleteCount) 件")
+                    .font(.system(size: 11))
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -228,7 +239,7 @@ struct SidebarPanelView: View {
             return "未分類"
         }
 
-        return project.name
+        return project.isArchived ? "\(project.name)（アーカイブ済み）" : project.name
     }
 }
 

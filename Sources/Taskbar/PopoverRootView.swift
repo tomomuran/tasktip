@@ -9,6 +9,7 @@ struct PopoverRootView: View {
     @State private var newTaskProjectID: UUID?
     @State private var projectSelectionOverridden = false
     @State private var isShowingSettings = false
+    @State private var chipOrderSnapshot: [UUID] = []
     @FocusState private var isQuickAddFocused: Bool
 
     let onClose: () -> Void
@@ -35,12 +36,22 @@ struct PopoverRootView: View {
         .frame(width: Theme.popoverContentSize.width, height: Theme.popoverContentSize.height, alignment: .top)
         .onAppear {
             syncProjectSelectionWithFilter(force: true)
+            refreshChipOrder()
         }
         .onChange(of: appState.selectedProjectID) { _, _ in
             syncProjectSelectionWithFilter()
         }
         .onChange(of: popoverUIState.isPopoverOpen) { _, isOpen in
             isQuickAddFocused = isOpen
+            if isOpen {
+                refreshChipOrder()
+            }
+        }
+        .onChange(of: appState.projects) { _, projects in
+            guard let selectedID = newTaskProjectID,
+                  projects.contains(where: { $0.id == selectedID }) == false else { return }
+            projectSelectionOverridden = false
+            syncProjectSelectionWithFilter(force: true)
         }
         .sheet(isPresented: $isShowingSettings) {
             TasktipSettingsView()
@@ -109,8 +120,32 @@ struct PopoverRootView: View {
         }
     }
 
+    // ポップオーバー表示中はチップ順を固定し、最近使った順は次回オープン時に反映する
+    // （送信のたびに並び替わるとカーソル位置のチップが入れ替わってしまうため）
+    private var displayedQuickAddProjects: [ProjectPreset] {
+        let current = appState.quickAddProjects
+        guard !chipOrderSnapshot.isEmpty else { return current }
+
+        var indexByID: [UUID: Int] = [:]
+        for (index, id) in chipOrderSnapshot.enumerated() {
+            indexByID[id] = index
+        }
+
+        let known = current
+            .filter { indexByID[$0.id] != nil }
+            .sorted { indexByID[$0.id]! < indexByID[$1.id]! }
+        let fresh = current.filter { indexByID[$0.id] == nil }
+        return known + fresh
+    }
+
+    private func refreshChipOrder() {
+        chipOrderSnapshot = appState.quickAddProjects.map(\.id)
+    }
+
     private var quickAddBar: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let archivedProjects = appState.archivedProjects
+
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Image(systemName: "plus")
                     .font(.system(size: 13, weight: .semibold))
@@ -141,7 +176,7 @@ struct PopoverRootView: View {
                             selectProjectForQuickAdd(nil)
                         }
 
-                        ForEach(appState.sortedProjects) { project in
+                        ForEach(displayedQuickAddProjects) { project in
                             quickAddProjectChip(
                                 title: project.name,
                                 color: project.color.accentColor,
@@ -149,6 +184,10 @@ struct PopoverRootView: View {
                             ) {
                                 selectProjectForQuickAdd(project.id)
                             }
+                        }
+
+                        if !archivedProjects.isEmpty {
+                            archivedProjectChip(archivedProjects)
                         }
                     }
                     .padding(.vertical, 1)
@@ -207,6 +246,36 @@ struct PopoverRootView: View {
         newTaskProjectID = appState.selectedProjectID
     }
 
+    private func archivedProjectChip(_ archivedProjects: [ProjectPreset]) -> some View {
+        let selectedArchived = archivedProjects.first(where: { $0.id == newTaskProjectID })
+
+        return Menu {
+            ForEach(archivedProjects) { project in
+                Button {
+                    selectProjectForQuickAdd(project.id)
+                } label: {
+                    if project.id == newTaskProjectID {
+                        Label(project.name, systemImage: "checkmark")
+                    } else {
+                        Text(project.name)
+                    }
+                }
+            }
+        } label: {
+            projectChipLabel(
+                icon: "archivebox",
+                title: selectedArchived?.name ?? "アーカイブ",
+                selectionTint: selectedArchived?.color.accentColor,
+                showsChevron: true
+            )
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("アーカイブ済みプロジェクトを追加先に選択")
+        .help("アーカイブ済みプロジェクトに追加")
+    }
+
     private func quickAddProjectChip(
         title: String,
         color: Color,
@@ -214,29 +283,53 @@ struct PopoverRootView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(color)
-                    .frame(width: 7, height: 7)
-
-                Text(title)
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(isSelected ? .primary : .secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(
-                Capsule()
-                    .fill(isSelected ? color.opacity(0.18) : Theme.controlFill)
-            )
-            .overlay(
-                Capsule()
-                    .stroke(isSelected ? color.opacity(0.6) : Color.clear, lineWidth: 1)
-            )
+            projectChipLabel(dotColor: color, title: title, selectionTint: isSelected ? color : nil)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("追加先プロジェクト: \(title)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    // クイック追加チップの共通ラベル。selectionTintがnilなら未選択の見た目
+    private func projectChipLabel(
+        icon: String? = nil,
+        dotColor: Color? = nil,
+        title: String,
+        selectionTint: Color?,
+        showsChevron: Bool = false
+    ) -> some View {
+        HStack(spacing: 6) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.system(size: 10, weight: .semibold))
+            }
+
+            if let dotColor {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 7, height: 7)
+            }
+
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+
+            if showsChevron {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 7, weight: .bold))
+                    .opacity(0.7)
+            }
+        }
+        .foregroundStyle(selectionTint == nil ? Color.secondary : Color.primary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            Capsule()
+                .fill(selectionTint.map { $0.opacity(0.18) } ?? Theme.controlFill)
+        )
+        .overlay(
+            Capsule()
+                .stroke(selectionTint.map { $0.opacity(0.6) } ?? Color.clear, lineWidth: 1)
+        )
     }
 }

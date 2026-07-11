@@ -212,6 +212,8 @@ private struct TaskRowView: View {
 
     private var projectMenu: some View {
         let project = appState.projects.first(where: { $0.id == task.projectID })
+        let archivedProjects = appState.archivedProjects
+        let isArchivedProject = project?.isArchived == true
 
         return Menu {
             Button("未分類") {
@@ -220,14 +222,27 @@ private struct TaskRowView: View {
 
             Divider()
 
-            ForEach(appState.sortedProjects) { candidate in
+            ForEach(appState.activeProjects) { candidate in
                 Button(candidate.name) {
                     appState.assignTask(task.id, to: candidate.id)
                 }
             }
+
+            if !archivedProjects.isEmpty {
+                Divider()
+
+                Menu("アーカイブ") {
+                    ForEach(archivedProjects) { candidate in
+                        Button(candidate.name) {
+                            appState.assignTask(task.id, to: candidate.id)
+                        }
+                    }
+                }
+            }
         } label: {
             PillLabel(
-                dotColor: project?.color.accentColor ?? Color.secondary,
+                icon: isArchivedProject ? "archivebox" : nil,
+                dotColor: isArchivedProject ? nil : (project?.color.accentColor ?? Color.secondary),
                 title: project?.name ?? "未分類",
                 showsChevron: true
             )

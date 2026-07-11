@@ -137,8 +137,57 @@ final class AppState: ObservableObject {
         pomodoro.phase != .idle || pomodoro.isRunning
     }
 
-    var sortedProjects: [ProjectPreset] {
-        projects.sorted { $0.sortOrder < $1.sortOrder }
+    var activeProjects: [ProjectPreset] {
+        projects.filter { !$0.isArchived }.sorted { $0.sortOrder < $1.sortOrder }
+    }
+
+    var archivedProjects: [ProjectPreset] {
+        projects.filter(\.isArchived).sorted { lhs, rhs in
+            let lhsDate = lhs.archivedAt ?? .distantPast
+            let rhsDate = rhs.archivedAt ?? .distantPast
+            // ISO8601保存は秒精度のため同時刻がありうる。sortOrderで決定的にする
+            if lhsDate != rhsDate {
+                return lhsDate > rhsDate
+            }
+            return lhs.sortOrder < rhs.sortOrder
+        }
+    }
+
+    var archivedIncompleteCount: Int {
+        let archivedIDs = Set(projects.filter(\.isArchived).map(\.id))
+        guard !archivedIDs.isEmpty else { return 0 }
+        return tasks.filter { task in
+            guard task.isCompleted == false, let projectID = task.projectID else { return false }
+            return archivedIDs.contains(projectID)
+        }.count
+    }
+
+    // クイック追加のチップ用。最近タスクを追加・完了したプロジェクトが先頭に来る
+    var quickAddProjects: [ProjectPreset] {
+        let activity = lastActivityByProject
+        return projects.filter { !$0.isArchived }.sorted { lhs, rhs in
+            switch (activity[lhs.id], activity[rhs.id]) {
+            case let (lhsDate?, rhsDate?) where lhsDate != rhsDate:
+                return lhsDate > rhsDate
+            case (_?, nil):
+                return true
+            case (nil, _?):
+                return false
+            default:
+                return lhs.sortOrder < rhs.sortOrder
+            }
+        }
+    }
+
+    private var lastActivityByProject: [UUID: Date] {
+        var result: [UUID: Date] = [:]
+        for task in tasks {
+            guard let projectID = task.projectID else { continue }
+            let activity = task.completedAt ?? task.createdAt
+            if let known = result[projectID], known >= activity { continue }
+            result[projectID] = activity
+        }
+        return result
     }
 
     func requestNotificationAuthorization() {
@@ -156,7 +205,7 @@ final class AppState: ObservableObject {
             title: trimmedTitle,
             isCompleted: false,
             isActive: false,
-            projectID: projectID,
+            projectID: resolveProjectID(projectID),
             dueDate: dueDate,
             createdAt: Date(),
             completedAt: nil,
@@ -216,8 +265,15 @@ final class AppState: ObservableObject {
 
     func assignTask(_ taskID: UUID, to projectID: UUID?) {
         guard let index = tasks.firstIndex(where: { $0.id == taskID }) else { return }
-        tasks[index].projectID = projectID
+        tasks[index].projectID = resolveProjectID(projectID)
         persist()
+    }
+
+    // 削除済みIDの混入をモデル入口で遮断する。アーカイブ済みは割当先として合法
+    private func resolveProjectID(_ projectID: UUID?) -> UUID? {
+        projectID.flatMap { id in
+            projects.contains(where: { $0.id == id }) ? id : nil
+        }
     }
 
     func addProject(name: String) {
@@ -251,6 +307,23 @@ final class AppState: ObservableObject {
         persist()
     }
 
+    func archiveProject(_ projectID: UUID) {
+        guard let index = projects.firstIndex(where: { $0.id == projectID }) else { return }
+        projects[index].archivedAt = Date()
+
+        if selectedProjectID == projectID {
+            selectedProjectID = nil
+        }
+
+        persist()
+    }
+
+    func restoreProject(_ projectID: UUID) {
+        guard let index = projects.firstIndex(where: { $0.id == projectID }) else { return }
+        projects[index].archivedAt = nil
+        persist()
+    }
+
     func deleteProject(_ projectID: UUID) {
         projects.removeAll(where: { $0.id == projectID })
         tasks.indices.forEach { index in
@@ -267,6 +340,11 @@ final class AppState: ObservableObject {
     }
 
     func selectProject(_ projectID: UUID?) {
+        // フィルタはアーカイブ済み・非実在プロジェクトを選択状態にしない
+        if let projectID {
+            guard projects.contains(where: { $0.id == projectID && !$0.isArchived }) else { return }
+        }
+
         selectedProjectID = projectID
         persist()
     }
@@ -337,7 +415,7 @@ final class AppState: ObservableObject {
 
     private func normalizeBootstrapState() {
         if let selectedProjectID,
-           projects.contains(where: { $0.id == selectedProjectID }) == false {
+           projects.contains(where: { $0.id == selectedProjectID && !$0.isArchived }) == false {
             self.selectedProjectID = nil
         }
 
