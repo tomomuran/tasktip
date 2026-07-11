@@ -179,6 +179,12 @@ extension Int {
     }
 }
 
+enum DueUrgency {
+    case none
+    case dueToday
+    case overdue
+}
+
 extension TaskItem {
     func dueDateLabel(referenceDate: Date = .now) -> String {
         guard let dueDate else { return "期限なし" }
@@ -195,19 +201,36 @@ extension TaskItem {
         return dueDate.formatted(.dateTime.month(.abbreviated).day())
     }
 
-    func dueDateColor(referenceDate: Date = .now) -> Color {
-        guard let dueDate else { return .secondary }
+    func dueUrgency(referenceDate: Date = .now) -> DueUrgency {
+        guard let dueDate else { return .none }
 
         let calendar = Calendar.current
         if calendar.startOfDay(for: dueDate) < calendar.startOfDay(for: referenceDate) {
-            return .red
+            return .overdue
         }
 
         if calendar.isDateInToday(dueDate) {
-            return .orange
+            return .dueToday
         }
 
-        return .secondary
+        return .none
+    }
+
+    func dueDateColor(referenceDate: Date = .now) -> Color {
+        switch dueUrgency(referenceDate: referenceDate) {
+        case .overdue:
+            return .red
+        case .dueToday:
+            return .orange
+        case .none:
+            return .secondary
+        }
+    }
+}
+
+extension PomodoroPhase {
+    var totalSeconds: Int {
+        self == .breakPhase ? PomodoroState.breakDuration : PomodoroState.focusDuration
     }
 }
 

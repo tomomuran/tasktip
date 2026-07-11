@@ -2,9 +2,16 @@ import AppKit
 import Combine
 import SwiftUI
 
+// ポップオーバーの開閉などビュー層だけが関心を持つ状態。ドメインモデルのAppStateには置かない
+@MainActor
+final class PopoverUIState: ObservableObject {
+    @Published var isPopoverOpen = false
+}
+
 @MainActor
 final class StatusItemController: NSObject, NSPopoverDelegate {
     private let appState: AppState
+    private let popoverUIState = PopoverUIState()
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
     private var cancellables = Set<AnyCancellable>()
@@ -29,13 +36,14 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         popover.delegate = self
         popover.behavior = .transient
         popover.animates = true
-        popover.contentSize = NSSize(width: 860, height: 560)
+        popover.contentSize = NSSize(width: Theme.popoverContentSize.width, height: Theme.popoverContentSize.height)
         popover.contentViewController = NSHostingController(
             rootView: PopoverRootView(
                 onClose: { [weak self] in self?.popover.performClose(nil) },
                 onQuit: { [weak self] in self?.terminate() }
             )
             .environmentObject(appState)
+            .environmentObject(popoverUIState)
         )
 
         updateStatusTitle()
@@ -123,7 +131,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         statusItem.menu = nil
     }
 
+    func popoverDidShow(_ notification: Notification) {
+        popoverUIState.isPopoverOpen = true
+    }
+
     func popoverDidClose(_ notification: Notification) {
+        popoverUIState.isPopoverOpen = false
         removeOutsideClickMonitors()
     }
 
@@ -156,13 +169,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private func handleOutsideClick(at locationInWindow: NSPoint, in window: NSWindow?) {
         guard popover.isShown else { return }
 
-        if isStatusItemClick(locationInWindow: locationInWindow, window: window) {
-            return
-        }
-
-        if isPopoverClick(locationInWindow: locationInWindow, window: window) {
-            return
-        }
+        // ローカルモニタに届くクリックは自アプリのウィンドウ宛のみ。
+        // accessoryアプリの自ウィンドウはポップオーバー本体・シート・メニュー・
+        // DatePickerのカレンダー等の補助ウィンドウに限られるため、すべて内側扱いにする。
+        // 外側（他アプリやデスクトップ）のクリックはグローバルモニタ側が閉じる。
+        guard window == nil else { return }
 
         popover.performClose(nil)
     }
@@ -177,17 +188,6 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         popover.performClose(nil)
     }
 
-    private func isStatusItemClick(locationInWindow: NSPoint, window: NSWindow?) -> Bool {
-        guard let button = statusItem.button,
-              let buttonWindow = button.window,
-              window === buttonWindow else {
-            return false
-        }
-
-        let pointInButton = button.convert(locationInWindow, from: nil)
-        return button.bounds.contains(pointInButton)
-    }
-
     private func isStatusItemClick(screenPoint: NSPoint) -> Bool {
         guard let button = statusItem.button,
               let buttonWindow = button.window else {
@@ -197,25 +197,6 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         let buttonRectInWindow = button.convert(button.bounds, to: nil)
         let buttonRectOnScreen = buttonWindow.convertToScreen(buttonRectInWindow)
         return buttonRectOnScreen.contains(screenPoint)
-    }
-
-    private func isPopoverClick(locationInWindow: NSPoint, window: NSWindow?) -> Bool {
-        guard let popoverWindow = popover.contentViewController?.view.window,
-              let window else {
-            return false
-        }
-
-        if window === popoverWindow {
-            let contentPoint = popoverWindow.contentView?.convert(locationInWindow, from: nil) ?? locationInWindow
-            return popoverWindow.contentView?.bounds.contains(contentPoint) ?? false
-        }
-
-        if isDescendantSheet(window, of: popoverWindow) {
-            let contentPoint = window.contentView?.convert(locationInWindow, from: nil) ?? locationInWindow
-            return window.contentView?.bounds.contains(contentPoint) ?? false
-        }
-
-        return false
     }
 
     private func isPopoverClick(screenPoint: NSPoint) -> Bool {
@@ -228,15 +209,6 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
 
         return attachedSheets(of: popoverWindow).contains { $0.frame.contains(screenPoint) }
-    }
-
-    private func isDescendantSheet(_ window: NSWindow, of root: NSWindow) -> Bool {
-        var parent: NSWindow? = window.sheetParent
-        while let current = parent {
-            if current === root { return true }
-            parent = current.sheetParent
-        }
-        return false
     }
 
     private func attachedSheets(of root: NSWindow) -> [NSWindow] {

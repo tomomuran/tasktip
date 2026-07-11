@@ -14,10 +14,9 @@ struct TasktipSettingsView: View {
             header
 
             Divider()
-                .overlay(Color.white.opacity(0.08))
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
                     projectSection
                     timerSection
                 }
@@ -25,7 +24,7 @@ struct TasktipSettingsView: View {
             }
         }
         .frame(width: 520, height: 520)
-        .background(Color(red: 0.07, green: 0.08, blue: 0.11))
+        .background(Color(nsColor: .windowBackgroundColor))
         .confirmationDialog(
             "このプロジェクトを削除しますか？",
             isPresented: Binding(
@@ -58,24 +57,24 @@ struct TasktipSettingsView: View {
     private var header: some View {
         HStack(spacing: 12) {
             Text("設定")
-                .font(.system(size: 18, weight: .bold))
+                .font(.system(size: 16, weight: .bold))
 
             Spacer()
 
             Button("完了") {
                 dismiss()
             }
-            .buttonStyle(AccentCapsuleButtonStyle())
+            .buttonStyle(CapsuleButtonStyle(prominence: .primary))
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 16)
+        .padding(.vertical, 14)
     }
 
     private var projectSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             sectionTitle("プロジェクト", subtitle: "表示範囲やタスク移動で使う分類を管理します")
 
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 ForEach(appState.projects.sorted(by: { $0.sortOrder < $1.sortOrder })) { project in
                     projectRow(project)
                 }
@@ -86,17 +85,19 @@ struct TasktipSettingsView: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 13, weight: .medium))
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .padding(.vertical, 9)
+                    .background(Theme.controlFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .onSubmit(submitProject)
 
                 Button("追加") {
                     submitProject()
                 }
-                .buttonStyle(AccentCapsuleButtonStyle())
+                .buttonStyle(CapsuleButtonStyle(prominence: .primary))
+                .disabled(newProjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(16)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .cardSurface(cornerRadius: 14)
     }
 
     private var timerSection: some View {
@@ -109,17 +110,17 @@ struct TasktipSettingsView: View {
             }
         }
         .padding(16)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .cardSurface(cornerRadius: 14)
     }
 
     private func sectionTitle(_ title: String, subtitle: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
 
             Text(subtitle)
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: 11))
                 .foregroundStyle(.tertiary)
         }
     }
@@ -144,23 +145,18 @@ struct TasktipSettingsView: View {
 
             Spacer()
 
-            Text("\(incompleteCount(for: project.id))")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Color.white.opacity(0.06), in: Capsule())
+            PillLabel(title: "\(incompleteCount(for: project.id))")
 
             if editingProjectID == project.id {
                 Button("保存") {
                     commitProjectRename(project.id)
                 }
-                .buttonStyle(AccentCapsuleButtonStyle())
+                .buttonStyle(CapsuleButtonStyle(prominence: .primary))
 
                 Button("取消") {
                     cancelProjectRename()
                 }
-                .buttonStyle(SecondaryCapsuleButtonStyle())
+                .buttonStyle(CapsuleButtonStyle())
             } else {
                 Menu {
                     Button("名前を変更") {
@@ -172,21 +168,28 @@ struct TasktipSettingsView: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
                         .frame(width: 28, height: 26)
-                        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background(Theme.controlFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
                 .fixedSize()
                 .help("プロジェクト操作")
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.vertical, 9)
+        .background(Theme.insetFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(appState.selectedProjectID == project.id ? project.color.accentColor.opacity(0.75) : Color.white.opacity(0.06), lineWidth: 1)
+                .stroke(
+                    appState.selectedProjectID == project.id
+                        ? project.color.accentColor.opacity(0.6)
+                        : Theme.cardStroke,
+                    lineWidth: 1
+                )
         )
     }
 
@@ -210,13 +213,14 @@ struct TasktipSettingsView: View {
                     .foregroundStyle(.secondary)
             }
             .frame(width: 30, height: 26)
-            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(Theme.controlFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(project.color.accentColor.opacity(0.55), lineWidth: 1)
+                    .stroke(project.color.accentColor.opacity(0.5), lineWidth: 1)
             )
         }
         .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel("プロジェクト色")
         .accessibilityValue(project.color.displayName)
@@ -233,7 +237,7 @@ struct TasktipSettingsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Theme.insetFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func incompleteCount(for projectID: UUID) -> Int {

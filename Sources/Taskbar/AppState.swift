@@ -137,14 +137,19 @@ final class AppState: ObservableObject {
         pomodoro.phase != .idle || pomodoro.isRunning
     }
 
+    var sortedProjects: [ProjectPreset] {
+        projects.sorted { $0.sortOrder < $1.sortOrder }
+    }
+
     func requestNotificationAuthorization() {
         guard Bundle.main.bundleIdentifier != nil else { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    func addTask(title: String, dueDate: Date?, projectID: UUID?) {
+    @discardableResult
+    func addTask(title: String, dueDate: Date?, projectID: UUID?) -> Bool {
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedTitle.isEmpty else { return }
+        guard !trimmedTitle.isEmpty else { return false }
 
         let task = TaskItem(
             id: UUID(),
@@ -160,6 +165,7 @@ final class AppState: ObservableObject {
 
         tasks.append(task)
         persist()
+        return true
     }
 
     func updateTaskTitle(_ taskID: UUID, title: String) {
