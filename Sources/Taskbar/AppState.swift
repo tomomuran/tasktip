@@ -2,17 +2,26 @@ import Combine
 import Foundation
 import UserNotifications
 
+// 削除した直後だけ復元できる控え。永続化はしない（削除自体は保存済み）
+struct UndoableDeletion: Equatable {
+    let id: UUID
+    let tasks: [TaskItem]
+}
+
 @MainActor
 final class AppState: ObservableObject {
     private static let pomodoroTaskMenuLimit = 6
+    private static let undoWindowSeconds: Double = 8
 
     @Published private(set) var projects: [ProjectPreset]
     @Published private(set) var tasks: [TaskItem]
     @Published var selectedProjectID: UUID?
     @Published private(set) var pomodoro: PomodoroState
+    @Published private(set) var undoableDeletion: UndoableDeletion?
 
     private let storage = LocalStore()
     private let pomodoroController: PomodoroController
+    private var undoExpiryTask: Task<Void, Never>?
 
     init() {
         let persisted = (try? storage.load()) ?? LocalStore.defaultState()
@@ -248,13 +257,50 @@ final class AppState: ObservableObject {
     }
 
     func deleteTask(_ taskID: UUID) {
+        guard let removed = task(for: taskID) else { return }
         tasks.removeAll(where: { $0.id == taskID })
+        registerUndo([removed])
 
         if pomodoro.activeTaskID == taskID {
+            // タイマーは復元対象に含めない。戻るのはタスクだけ
             pomodoroController.reset()
         } else {
             persist()
         }
+    }
+
+    func undoDeletion() {
+        guard let deletion = undoableDeletion else { return }
+
+        let existingIDs = Set(tasks.map(\.id))
+        tasks.append(contentsOf: deletion.tasks.filter { !existingIDs.contains($0.id) })
+        clearUndo()
+        persist()
+    }
+
+    func clearUndo() {
+        undoExpiryTask?.cancel()
+        undoExpiryTask = nil
+        undoableDeletion = nil
+    }
+
+    private func registerUndo(_ removed: [TaskItem]) {
+        // 直前の控えは上書きする。戻せるのは常に最後の削除だけ
+        let deletion = UndoableDeletion(id: UUID(), tasks: removed)
+        undoExpiryTask?.cancel()
+        undoableDeletion = deletion
+
+        undoExpiryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.undoWindowSeconds))
+            guard !Task.isCancelled else { return }
+            self?.expireUndo(deletion.id)
+        }
+    }
+
+    private func expireUndo(_ deletionID: UUID) {
+        guard undoableDeletion?.id == deletionID else { return }
+        undoableDeletion = nil
+        undoExpiryTask = nil
     }
 
     func setTaskDueDate(_ taskID: UUID, dueDate: Date?) {

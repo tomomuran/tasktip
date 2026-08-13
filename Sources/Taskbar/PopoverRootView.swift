@@ -34,6 +34,18 @@ struct PopoverRootView: View {
         }
         .padding(16)
         .frame(width: Theme.popoverContentSize.width, height: Theme.popoverContentSize.height, alignment: .top)
+        .overlay(alignment: .bottom) {
+            if let deletion = appState.undoableDeletion {
+                UndoToast(deletion: deletion) {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                        appState.undoDeletion()
+                    }
+                }
+                .padding(.bottom, 20)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: appState.undoableDeletion)
         .onAppear {
             syncProjectSelectionWithFilter(force: true)
             refreshChipOrder()
@@ -333,5 +345,39 @@ struct PopoverRootView: View {
             Capsule()
                 .stroke(selectionTint.map { $0.opacity(0.6) } ?? Color.clear, lineWidth: 1)
         )
+    }
+}
+
+// 削除直後だけ出す取り消し。猶予が切れるかポップオーバーを閉じると消える
+private struct UndoToast: View {
+    let deletion: UndoableDeletion
+    let onUndo: () -> Void
+
+    private var message: String {
+        guard let first = deletion.tasks.first else { return "削除しました" }
+        if deletion.tasks.count == 1 {
+            return "「\(first.title.ellipsized(maxCharacters: 18))」を削除しました"
+        }
+        return "\(deletion.tasks.count) 件を削除しました"
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "trash")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+
+            Text(message)
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+
+            Button("元に戻す", action: onUndo)
+                .buttonStyle(CapsuleButtonStyle(prominence: .primary))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().stroke(Theme.cardStroke, lineWidth: 1))
+        .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
     }
 }

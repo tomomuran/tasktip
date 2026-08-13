@@ -151,6 +151,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     func popoverDidClose(_ notification: Notification) {
         popoverUIState.isPopoverOpen = false
+        // 取り消しは開いている間だけの猶予。閉じた時点で削除を確定させる
+        appState.clearUndo()
         removeOutsideClickMonitors()
     }
 
