@@ -301,25 +301,21 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     private func menuBarTitle() -> NSAttributedString {
-        let tasks = displayTasks(maxCount: 4)
-        guard !tasks.isEmpty else {
-            return NSAttributedString(
-                string: "Tasktip",
-                attributes: [
-                    .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
-                    .foregroundColor: NSColor.labelColor,
-                ]
-            )
-        }
-
-        let title = NSMutableAttributedString()
         let textAttributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 11, weight: .medium),
             .foregroundColor: NSColor.labelColor,
         ]
 
-        for (index, task) in tasks.enumerated() {
-            if index > 0 {
+        let title = NSMutableAttributedString()
+
+        if let timerSegment = pomodoroSegment() {
+            title.append(timerSegment)
+        }
+
+        let (tasks, overflow) = menuBarTasks()
+
+        for task in tasks {
+            if title.length > 0 {
                 title.append(NSAttributedString(string: "  ", attributes: textAttributes))
             }
 
@@ -335,17 +331,16 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             )
             title.append(
                 NSAttributedString(
-                    string: " \(task.title.menuBarEllipsized(maxCharacters: 7))",
+                    string: " \(task.title.ellipsized(maxCharacters: 7))",
                     attributes: textAttributes
                 )
             )
         }
 
-        let overflow = overflowTaskCount(maxCount: 4)
         if overflow > 0 {
             title.append(
                 NSAttributedString(
-                    string: "  +\(overflow)",
+                    string: title.length > 0 ? "  +\(overflow)" : "+\(overflow)",
                     attributes: [
                         .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
                         .foregroundColor: NSColor.secondaryLabelColor,
@@ -354,36 +349,87 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             )
         }
 
+        guard title.length > 0 else {
+            return NSAttributedString(
+                string: "Tasktip",
+                attributes: [
+                    .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
+                    .foregroundColor: NSColor.labelColor,
+                ]
+            )
+        }
+
         return title
     }
 
-    private func menuBarTooltip() -> String {
-        let tasks = displayTasks(maxCount: 4)
-        guard !tasks.isEmpty else {
-            return "Tasktip"
+    // タイマー動作中はポップオーバーを開かなくても残り時間が読めるようにする。
+    // 動作中は塗りつぶし、一時停止中は中空のドットで区別する
+    private func pomodoroSegment() -> NSAttributedString? {
+        guard appState.pomodoro.phase != .idle else { return nil }
+
+        let isRunning = appState.pomodoro.isRunning
+        let phaseColor = appState.pomodoro.phase == .focus ? Theme.accentNSColor : Theme.breakNSColor
+        let segment = NSMutableAttributedString(
+            string: isRunning ? "●" : "○",
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 12, weight: .bold),
+                .foregroundColor: phaseColor,
+            ]
+        )
+
+        // 桁が変わるたびに幅が動くとメニューバー全体が揺れるため等幅数字で描く
+        segment.append(
+            NSAttributedString(
+                string: " \(appState.pomodoro.remainingSeconds.mmssString)",
+                attributes: [
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold),
+                    .foregroundColor: isRunning ? NSColor.labelColor : NSColor.secondaryLabelColor,
+                ]
+            )
+        )
+
+        if let activeTask = appState.activeTask {
+            segment.append(
+                NSAttributedString(
+                    string: " \(activeTask.title.ellipsized(maxCharacters: 7))",
+                    attributes: [
+                        .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+                        .foregroundColor: isRunning ? NSColor.labelColor : NSColor.secondaryLabelColor,
+                    ]
+                )
+            )
         }
 
-        let visibleNames = tasks.map { task in
-            if let projectName = projectName(for: task.projectID) {
-                return "\(task.title) (\(projectName))"
-            }
-            return task.title
-        }.joined(separator: "\n")
-        let overflow = overflowTaskCount(maxCount: 4)
+        return segment
+    }
+
+    private func menuBarTooltip() -> String {
+        var lines: [String] = []
+
+        if appState.pomodoro.phase != .idle {
+            let status = "\(appState.pomodoroStatusTitle) \(appState.pomodoro.remainingSeconds.mmssString)"
+            lines.append(appState.activeTask.map { "\(status) — \($0.title)" } ?? status)
+        }
+
+        let (tasks, overflow) = menuBarTasks()
+        lines.append(contentsOf: tasks.map(menuTitle(for:)))
 
         if overflow > 0 {
-            return "\(visibleNames)\nほか \(overflow) 件"
+            lines.append("ほか \(overflow) 件")
         }
 
-        return visibleNames
+        return lines.isEmpty ? "Tasktip" : lines.joined(separator: "\n")
     }
 
-    private func displayTasks(maxCount: Int) -> [TaskItem] {
-        Array(appState.activeTasks.prefix(maxCount))
-    }
+    // タイマー動作中は残り時間に幅を譲り、ピン留めタスクの表示枠を絞る。
+    // タイマー対象のタスクは残り時間の側に名前が出るためここでは除外する
+    private func menuBarTasks() -> (visible: [TaskItem], overflow: Int) {
+        let isTimerVisible = appState.pomodoro.phase != .idle
+        let excludedTaskID = isTimerVisible ? appState.pomodoro.activeTaskID : nil
+        let limit = isTimerVisible ? 2 : 4
 
-    private func overflowTaskCount(maxCount: Int) -> Int {
-        max(appState.activeTasks.count - maxCount, 0)
+        let candidates = appState.activeTasks.filter { $0.id != excludedTaskID }
+        return (Array(candidates.prefix(limit)), max(candidates.count - limit, 0))
     }
 
     private func projectName(for projectID: UUID?) -> String? {

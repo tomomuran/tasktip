@@ -240,7 +240,8 @@ extension PomodoroPhase {
 }
 
 extension String {
-    func menuBarEllipsized(maxCharacters: Int = 8) -> String {
+    // メニューバーとトーストで共用する末尾省略
+    func ellipsized(maxCharacters: Int) -> String {
         guard count > maxCharacters else { return self }
         return String(prefix(maxCharacters - 1)) + "…"
     }
