@@ -56,6 +56,7 @@ struct PopoverRootView: View {
         .sheet(isPresented: $isShowingSettings) {
             TasktipSettingsView()
                 .environmentObject(appState)
+                .environmentObject(popoverUIState)
         }
     }
 
@@ -63,6 +64,7 @@ struct PopoverRootView: View {
         HStack(spacing: 12) {
             Text("Tasktip")
                 .font(.system(size: 16, weight: .bold, design: .rounded))
+                .help(popoverUIState.isHotKeyRegistered ? "\(popoverUIState.hotKeyName) で開閉できます" : "Tasktip")
 
             Text("未完了 \(appState.incompleteVisibleTasks.count)")
                 .font(.system(size: 12, weight: .medium))

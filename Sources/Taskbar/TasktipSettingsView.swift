@@ -3,6 +3,7 @@ import SwiftUI
 struct TasktipSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var popoverUIState: PopoverUIState
     @State private var newProjectName = ""
     @State private var editingProjectID: UUID?
     @State private var editingProjectName = ""
@@ -23,6 +24,7 @@ struct TasktipSettingsView: View {
                         archivedSection
                     }
 
+                    shortcutSection
                     timerSection
                 }
                 .padding(20)
@@ -157,6 +159,42 @@ struct TasktipSettingsView: View {
             .foregroundStyle(.secondary)
             .frame(width: width, height: 26)
             .background(Theme.controlFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private var shortcutSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionTitle("キーボードショートカット", subtitle: "どのアプリからでも呼び出して、そのまま入力を始められます")
+
+            HStack(spacing: 10) {
+                Text("Tasktip を開く / 閉じる")
+                    .font(.system(size: 13, weight: .medium))
+
+                Spacer()
+
+                Text(popoverUIState.hotKeyName)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Theme.controlFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .stroke(Theme.cardStroke, lineWidth: 1)
+                    )
+                    .opacity(popoverUIState.isHotKeyRegistered ? 1 : 0.4)
+            }
+            .modifier(SettingsRowSurface(strokeColor: Theme.cardStroke))
+
+            if !popoverUIState.isHotKeyRegistered {
+                Label(
+                    "他のアプリが同じキーを使っているため登録できませんでした。そのアプリ側の割り当てを解除すると有効になります。",
+                    systemImage: "exclamationmark.triangle"
+                )
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+            }
+        }
+        .padding(16)
+        .cardSurface(cornerRadius: 14)
     }
 
     private var timerSection: some View {

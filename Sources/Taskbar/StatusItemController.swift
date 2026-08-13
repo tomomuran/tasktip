@@ -6,6 +6,8 @@ import SwiftUI
 @MainActor
 final class PopoverUIState: ObservableObject {
     @Published var isPopoverOpen = false
+    @Published var hotKeyName = GlobalHotKey.Shortcut.optionSpace.displayName
+    @Published var isHotKeyRegistered = false
 }
 
 @MainActor
@@ -17,12 +19,24 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private var cancellables = Set<AnyCancellable>()
     private var localMouseMonitor: Any?
     private var globalMouseMonitor: Any?
+    private var hotKey: GlobalHotKey?
 
     init(appState: AppState) {
         self.appState = appState
         super.init()
         configure()
         bindState()
+        installHotKey()
+    }
+
+    private func installHotKey() {
+        let hotKey = GlobalHotKey { [weak self] in
+            self?.togglePopover()
+        }
+
+        self.hotKey = hotKey
+        popoverUIState.hotKeyName = hotKey.shortcut.displayName
+        popoverUIState.isHotKeyRegistered = hotKey.isRegistered
     }
 
     private func configure() {
