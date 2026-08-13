@@ -2,10 +2,18 @@ import SwiftUI
 
 struct TaskListSectionView: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var popoverUIState: PopoverUIState
+    // 完了リストは開くたびに畳んだ状態から始める（見たいのは未完了のため）
+    @State private var isCompletedExpanded = false
+    @State private var showsOlderCompleted = false
 
     var body: some View {
         let incompleteRows = appState.incompleteVisibleTasks.map { TaskRowReference(task: $0, section: .incomplete) }
-        let completedRows = appState.completedVisibleTasks.map { TaskRowReference(task: $0, section: .completed) }
+        let recentCompleted = appState.recentCompletedVisibleTasks
+        let olderCompleted = appState.olderCompletedVisibleTasks
+        let completedCount = recentCompleted.count + olderCompleted.count
+        let completedRows = expandedCompletedTasks(recent: recentCompleted, older: olderCompleted)
+            .map { TaskRowReference(task: $0, section: .completed) }
         let animationFingerprint = incompleteRows.map(\.id) + completedRows.map(\.id)
 
         VStack(alignment: .leading, spacing: 10) {
@@ -22,13 +30,17 @@ struct TaskListSectionView: View {
                         }
                     }
 
-                    if !completedRows.isEmpty {
-                        sectionHeader(title: "完了", count: completedRows.count)
+                    if completedCount > 0 {
+                        completedHeader(count: completedCount)
                             .padding(.top, 12)
 
                         ForEach(completedRows) { row in
                             TaskRowView(task: row.task, section: row.section)
                                 .transition(.opacity)
+                        }
+
+                        if isCompletedExpanded, !showsOlderCompleted, !olderCompleted.isEmpty {
+                            olderCompletedButton(count: olderCompleted.count)
                         }
                     }
                 }
@@ -38,6 +50,16 @@ struct TaskListSectionView: View {
         }
         .padding(16)
         .cardSurface()
+        .onChange(of: popoverUIState.isPopoverOpen) { _, isOpen in
+            guard !isOpen else { return }
+            isCompletedExpanded = false
+            showsOlderCompleted = false
+        }
+    }
+
+    private func expandedCompletedTasks(recent: [TaskItem], older: [TaskItem]) -> [TaskItem] {
+        guard isCompletedExpanded else { return [] }
+        return showsOlderCompleted ? recent + older : recent
     }
 
     private func sectionHeader(title: String, count: Int) -> some View {
@@ -53,6 +75,71 @@ struct TaskListSectionView: View {
 
             Spacer()
         }
+    }
+
+    private func completedHeader(count: Int) -> some View {
+        HStack(spacing: 6) {
+            Button {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    isCompletedExpanded.toggle()
+                    if !isCompletedExpanded {
+                        showsOlderCompleted = false
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(isCompletedExpanded ? 90 : 0))
+
+                    Text("完了")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+
+                    Text("\(count)")
+                        .font(.system(size: 12, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isCompletedExpanded ? "完了タスクを折りたたむ" : "完了タスク \(count) 件を開く")
+
+            if appState.completedTodayCount > 0 {
+                PillLabel(title: "今日 \(appState.completedTodayCount)", tint: Theme.accent)
+            }
+
+            Spacer()
+
+            if isCompletedExpanded {
+                Button("すべて削除") {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                        appState.deleteCompletedVisibleTasks()
+                    }
+                }
+                .buttonStyle(CapsuleButtonStyle())
+                .help("このフィルタの完了タスクをすべて削除（取り消せます）")
+            }
+        }
+    }
+
+    private func olderCompletedButton(count: Int) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.18)) {
+                showsOlderCompleted = true
+            }
+        } label: {
+            Text("7日より前の完了 \(count) 件を表示")
+                .font(.system(size: 11, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(.tertiary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var emptyState: some View {

@@ -11,6 +11,8 @@ struct UndoableDeletion: Equatable {
 @MainActor
 final class AppState: ObservableObject {
     private static let pomodoroTaskMenuLimit = 6
+    // 完了リストで既定表示する期間。今日を含む7日間
+    private static let recentCompletionDays = 7
     private static let undoWindowSeconds: Double = 8
 
     @Published private(set) var projects: [ProjectPreset]
@@ -64,6 +66,42 @@ final class AppState: ObservableObject {
 
     var completedVisibleTasks: [TaskItem] {
         visibleTasks.filter(\.isCompleted)
+    }
+
+    // 完了リストは既定で直近7日分だけを見せる。それ以前は件数だけ示して隠す。
+    // 並びは完了した順（新しいものが上）。完了日時のないレガシーデータは最近側へ寄せる
+    var recentCompletedVisibleTasks: [TaskItem] {
+        let cutoff = Self.recentCompletionCutoff()
+        return completedVisibleTasks
+            .filter { task in
+                guard let completedAt = task.completedAt else { return true }
+                return completedAt >= cutoff
+            }
+            .sorted(by: Self.sortCompletedTasks(lhs:rhs:))
+    }
+
+    var olderCompletedVisibleTasks: [TaskItem] {
+        let cutoff = Self.recentCompletionCutoff()
+        return completedVisibleTasks
+            .filter { task in
+                guard let completedAt = task.completedAt else { return false }
+                return completedAt < cutoff
+            }
+            .sorted(by: Self.sortCompletedTasks(lhs:rhs:))
+    }
+
+    var completedTodayCount: Int {
+        let calendar = Calendar.current
+        return tasks.filter { task in
+            guard task.isCompleted, let completedAt = task.completedAt else { return false }
+            return calendar.isDateInToday(completedAt)
+        }.count
+    }
+
+    private static func recentCompletionCutoff(referenceDate: Date = .now) -> Date {
+        let calendar = Calendar.current
+        let startOfToday = calendar.startOfDay(for: referenceDate)
+        return calendar.date(byAdding: .day, value: -(recentCompletionDays - 1), to: startOfToday) ?? startOfToday
     }
 
     var overdueCount: Int {
@@ -267,6 +305,18 @@ final class AppState: ObservableObject {
         } else {
             persist()
         }
+    }
+
+    // 表示中（フィルタ内）の完了タスクだけを消す。見えていないものは対象にしない
+    func deleteCompletedVisibleTasks() {
+        let removed = completedVisibleTasks
+        guard !removed.isEmpty else { return }
+
+        // 完了時に activeTaskID は必ず解除されるため、ここでタイマーの対象を消すことはない
+        let removedIDs = Set(removed.map(\.id))
+        tasks.removeAll { removedIDs.contains($0.id) }
+        registerUndo(removed)
+        persist()
     }
 
     func undoDeletion() {
@@ -492,6 +542,23 @@ final class AppState: ObservableObject {
             try storage.save(snapshot)
         } catch {
             NSLog("Failed to persist state: \(error.localizedDescription)")
+        }
+    }
+
+    // 完了済みは完了した順で並べる。同時刻は sortOrder と createdAt で決定的にする
+    private static func sortCompletedTasks(lhs: TaskItem, rhs: TaskItem) -> Bool {
+        switch (lhs.completedAt, rhs.completedAt) {
+        case let (lhsDate?, rhsDate?) where lhsDate != rhsDate:
+            return lhsDate > rhsDate
+        case (_?, nil):
+            return true
+        case (nil, _?):
+            return false
+        default:
+            if lhs.sortOrder != rhs.sortOrder {
+                return lhs.sortOrder < rhs.sortOrder
+            }
+            return lhs.createdAt < rhs.createdAt
         }
     }
 
