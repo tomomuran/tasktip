@@ -127,7 +127,7 @@ struct SidebarPanelView: View {
         let archivedIncompleteCount = appState.archivedIncompleteCount
 
         return VStack(alignment: .leading, spacing: 10) {
-            Text("プロジェクト")
+            Text("プロジェクトで絞り込み")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.secondary)
 
@@ -244,6 +244,7 @@ struct SidebarPanelView: View {
 }
 
 private struct ProjectFilterRow: View {
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     let title: String
     let color: Color
     let isSelected: Bool
@@ -279,6 +280,8 @@ private struct ProjectFilterRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityLabel("プロジェクトで絞り込み: \(title)、未完了 \(count) 件")
+            .animation(accessibilityReduceMotion ? nil : .easeOut(duration: 0.18), value: isSelected)
         }
     }
 }

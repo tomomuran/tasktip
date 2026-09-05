@@ -180,6 +180,11 @@ struct PopoverRootView: View {
             }
 
             HStack(spacing: 10) {
+                Text("追加先")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         quickAddProjectChip(

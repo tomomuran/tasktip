@@ -3,6 +3,7 @@ import SwiftUI
 struct TaskListSectionView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var popoverUIState: PopoverUIState
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     // 完了リストは開くたびに畳んだ状態から始める（見たいのは未完了のため）
     @State private var isCompletedExpanded = false
     @State private var showsOlderCompleted = false
@@ -15,14 +16,20 @@ struct TaskListSectionView: View {
         let completedRows = expandedCompletedTasks(recent: recentCompleted, older: olderCompleted)
             .map { TaskRowReference(task: $0, section: .completed) }
         let animationFingerprint = incompleteRows.map(\.id) + completedRows.map(\.id)
+        let selectedProject = appState.projects.first { $0.id == appState.selectedProjectID }
 
         VStack(alignment: .leading, spacing: 10) {
             sectionHeader(title: "タスク", count: incompleteRows.count)
 
+            if let selectedProject {
+                activeFilter(project: selectedProject)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
             ScrollView {
                 LazyVStack(spacing: 8) {
                     if incompleteRows.isEmpty {
-                        emptyState
+                        emptyState(selectedProject: selectedProject)
                     } else {
                         ForEach(incompleteRows) { row in
                             TaskRowView(task: row.task, section: row.section)
@@ -45,16 +52,25 @@ struct TaskListSectionView: View {
                     }
                 }
                 .padding(.bottom, 8)
-                .animation(.spring(response: 0.35, dampingFraction: 0.85), value: animationFingerprint)
+                .animation(listAnimation, value: animationFingerprint)
             }
         }
         .padding(16)
         .cardSurface()
+        .animation(filterAnimation, value: appState.selectedProjectID)
         .onChange(of: popoverUIState.isPopoverOpen) { _, isOpen in
             guard !isOpen else { return }
             isCompletedExpanded = false
             showsOlderCompleted = false
         }
+    }
+
+    private var listAnimation: Animation? {
+        accessibilityReduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85)
+    }
+
+    private var filterAnimation: Animation? {
+        accessibilityReduceMotion ? nil : .easeOut(duration: 0.18)
     }
 
     private func expandedCompletedTasks(recent: [TaskItem], older: [TaskItem]) -> [TaskItem] {
@@ -74,6 +90,45 @@ struct TaskListSectionView: View {
                 .foregroundStyle(.tertiary)
 
             Spacer()
+        }
+    }
+
+    private func activeFilter(project: ProjectPreset) -> some View {
+        HoverReader { isHovering in
+            Button {
+                appState.selectProject(nil)
+            } label: {
+                HStack(spacing: 7) {
+                    Text("絞り込み中")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+
+                    Circle()
+                        .fill(project.color.accentColor)
+                        .frame(width: 7, height: 7)
+
+                    Text(project.name)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 8)
+
+                    Text("すべて表示")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(isHovering ? Theme.hoverFill : Theme.controlFill)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(project.name)で絞り込み中。すべてのタスクを表示")
+            .help("プロジェクトの絞り込みを解除")
         }
     }
 
@@ -107,8 +162,8 @@ struct TaskListSectionView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(isCompletedExpanded ? "完了タスクを折りたたむ" : "完了タスク \(count) 件を開く")
 
-            if appState.completedTodayCount > 0 {
-                PillLabel(title: "今日 \(appState.completedTodayCount)", tint: Theme.accent)
+            if appState.completedTodayVisibleCount > 0 {
+                PillLabel(title: "今日 \(appState.completedTodayVisibleCount)", tint: Theme.accent)
             }
 
             Spacer()
@@ -142,22 +197,36 @@ struct TaskListSectionView: View {
         .buttonStyle(.plain)
     }
 
-    private var emptyState: some View {
+    private func emptyState(selectedProject: ProjectPreset?) -> some View {
         VStack(spacing: 8) {
             Image(systemName: "checkmark.circle")
                 .font(.system(size: 28, weight: .light))
                 .foregroundStyle(.tertiary)
 
-            Text("タスクはありません")
+            Text(emptyStateTitle(selectedProject: selectedProject))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
 
-            Text("上の入力欄からEnterですぐに追加できます")
-                .font(.system(size: 12))
-                .foregroundStyle(.tertiary)
+            if selectedProject == nil {
+                Text("上の入力欄からEnterですぐに追加できます")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.tertiary)
+            } else {
+                Button("すべてのタスクを表示") {
+                    appState.selectProject(nil)
+                }
+                .buttonStyle(CapsuleButtonStyle())
+                .accessibilityLabel("絞り込みを解除して、すべてのタスクを表示")
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 56)
+    }
+
+    private func emptyStateTitle(selectedProject: ProjectPreset?) -> String {
+        guard let selectedProject else { return "未完了タスクはありません" }
+        return "「\(selectedProject.name)」に未完了タスクはありません"
     }
 }
 

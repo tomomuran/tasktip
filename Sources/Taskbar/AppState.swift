@@ -90,9 +90,9 @@ final class AppState: ObservableObject {
             .sorted(by: Self.sortCompletedTasks(lhs:rhs:))
     }
 
-    var completedTodayCount: Int {
+    var completedTodayVisibleCount: Int {
         let calendar = Calendar.current
-        return tasks.filter { task in
+        return completedVisibleTasks.filter { task in
             guard task.isCompleted, let completedAt = task.completedAt else { return false }
             return calendar.isDateInToday(completedAt)
         }.count
