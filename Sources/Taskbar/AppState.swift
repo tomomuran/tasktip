@@ -36,8 +36,11 @@ final class AppState: ObservableObject {
 
         pomodoroController.onStateChange = { [weak self] state in
             guard let self else { return }
+            let needsSave = Self.shouldPersistPomodoroChange(from: pomodoro, to: state)
             pomodoro = state
-            persist()
+            if needsSave {
+                persist()
+            }
         }
 
         normalizeBootstrapState()
@@ -529,6 +532,15 @@ final class AppState: ObservableObject {
         }
 
         persist()
+    }
+
+    // 動作中の残り秒数は endDate から復元できるため、毎秒の表示更新では保存しない。
+    static func shouldPersistPomodoroChange(from previous: PomodoroState, to next: PomodoroState) -> Bool {
+        previous.phase != next.phase
+            || previous.isRunning != next.isRunning
+            || previous.endDate != next.endDate
+            || previous.activeTaskID != next.activeTaskID
+            || (!next.isRunning && previous.remainingSeconds != next.remainingSeconds)
     }
 
     private func persist() {
