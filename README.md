@@ -56,6 +56,8 @@ Tasktip stores its state in:
 
 If an older `Taskbar` data directory exists, Tasktip reads from it on first load so existing local data is preserved.
 
+If existing data cannot be read, Tasktip reports the error and exits while preserving the file. A new state is created only when neither the current nor the older state file exists.
+
 ## Project structure
 
 ```text

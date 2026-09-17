@@ -13,12 +13,23 @@ enum TasktipMain {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let appState = AppState()
     private var statusItemController: StatusItemController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        statusItemController = StatusItemController(appState: appState)
-        appState.requestNotificationAuthorization()
+        do {
+            let appState = try AppState()
+            statusItemController = StatusItemController(appState: appState)
+            appState.requestNotificationAuthorization()
+        } catch {
+            let alert = NSAlert()
+            alert.alertStyle = .critical
+            alert.messageText = "保存データを読み込めませんでした"
+            alert.informativeText = "データの上書きを防ぐため、Tasktipを終了します。\n\n\(error.localizedDescription)"
+            alert.addButton(withTitle: "終了")
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+            NSApp.terminate(nil)
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

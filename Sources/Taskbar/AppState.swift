@@ -21,12 +21,13 @@ final class AppState: ObservableObject {
     @Published private(set) var pomodoro: PomodoroState
     @Published private(set) var undoableDeletion: UndoableDeletion?
 
-    private let storage = LocalStore()
+    private let storage: LocalStore
     private let pomodoroController: PomodoroController
     private var undoExpiryTask: Task<Void, Never>?
 
-    init() {
-        let persisted = (try? storage.load()) ?? LocalStore.defaultState()
+    init(storage: LocalStore = LocalStore()) throws {
+        let persisted = try storage.load()
+        self.storage = storage
         projects = persisted.projects
         tasks = persisted.tasks
         selectedProjectID = persisted.selectedProjectID
