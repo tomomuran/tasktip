@@ -29,6 +29,14 @@ swift run
 
 The app launches as a menu bar utility. Click the menu bar item to open the task popover.
 
+## Run tests
+
+```bash
+swift test
+```
+
+Regression tests cover local data loading, deletion undo, item ordering, and Pomodoro timing. Storage tests use temporary directories.
+
 ## Build the app bundle
 
 ```bash

@@ -18,5 +18,9 @@ let package = Package(
             name: "Tasktip",
             path: "Sources/Taskbar"
         ),
+        .testTarget(
+            name: "TasktipTests",
+            dependencies: ["Tasktip"]
+        ),
     ]
 )
