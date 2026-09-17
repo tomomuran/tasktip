@@ -260,7 +260,10 @@ final class AppState: ObservableObject {
             dueDate: dueDate,
             createdAt: Date(),
             completedAt: nil,
-            sortOrder: tasks.count
+            sortOrder: max(
+                tasks.map(\.sortOrder).max() ?? -1,
+                undoableDeletion?.tasks.map(\.sortOrder).max() ?? -1
+            ) + 1
         )
 
         tasks.append(task)
@@ -327,7 +330,12 @@ final class AppState: ObservableObject {
         guard let deletion = undoableDeletion else { return }
 
         let existingIDs = Set(tasks.map(\.id))
-        tasks.append(contentsOf: deletion.tasks.filter { !existingIDs.contains($0.id) })
+        let restoredTasks = deletion.tasks.filter { !existingIDs.contains($0.id) }.map { task in
+            var restoredTask = task
+            restoredTask.projectID = resolveProjectID(task.projectID)
+            return restoredTask
+        }
+        tasks.append(contentsOf: restoredTasks)
         clearUndo()
         persist()
     }
@@ -384,7 +392,7 @@ final class AppState: ObservableObject {
             id: UUID(),
             name: trimmedName,
             color: ProjectColorToken.nextColor(after: projects.count),
-            sortOrder: projects.count
+            sortOrder: (projects.map(\.sortOrder).max() ?? -1) + 1
         )
 
         projects.append(project)
@@ -514,6 +522,10 @@ final class AppState: ObservableObject {
     }
 
     private func normalizeBootstrapState() {
+        for index in tasks.indices {
+            tasks[index].projectID = resolveProjectID(tasks[index].projectID)
+        }
+
         if let selectedProjectID,
            projects.contains(where: { $0.id == selectedProjectID && !$0.isArchived }) == false {
             self.selectedProjectID = nil
