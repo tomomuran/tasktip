@@ -290,9 +290,13 @@ private struct TaskRowView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .stroke(borderColor, lineWidth: 1)
         )
-        // 行そのものはクリックしても状態を変えない。
-        // 余白クリックでメニューバー表示が入れ替わる誤操作を防ぐため、ピン留めはボタンに一本化する
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onTapGesture {
+            guard !task.isCompleted else { return }
+            withAnimation(.easeOut(duration: 0.15)) {
+                appState.toggleTaskActive(task.id)
+            }
+        }
         .onHover { hovering in
             withAnimation(.easeOut(duration: 0.12)) {
                 isHovering = hovering

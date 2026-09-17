@@ -255,7 +255,7 @@ final class AppState: ObservableObject {
             id: UUID(),
             title: trimmedTitle,
             isCompleted: false,
-            isActive: false,
+            isActive: true,
             projectID: resolveProjectID(projectID),
             dueDate: dueDate,
             createdAt: Date(),
