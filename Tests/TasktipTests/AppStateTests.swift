@@ -222,6 +222,82 @@ struct AppStateTests {
     }
 }
 
+@Suite @MainActor
+struct AppStateImprovementTests {
+    @Test func saveFailureIsReportedAndClearedByNextSuccessfulSave() throws {
+        let fixture = try StateFixture()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fixture.directoryURL.path)
+            fixture.cleanUp()
+        }
+        let appState = try AppState(storage: fixture.storage)
+        #expect(appState.saveFailureMessage == nil)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: fixture.directoryURL.path)
+        appState.addTask(title: "書けない", dueDate: nil, projectID: nil)
+        #expect(appState.saveFailureMessage != nil)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fixture.directoryURL.path)
+        appState.addTask(title: "書ける", dueDate: nil, projectID: nil)
+        #expect(appState.saveFailureMessage == nil)
+        // 失敗した回の変更も、次の保存でまとめて書き出される
+        #expect(try fixture.storage.load().tasks.map(\.title).sorted() == ["書けない", "書ける"].sorted())
+    }
+
+    @Test func titleUpdateTrimsAndRejectsBlank() throws {
+        let task = makeTask(title: "元の名前", sortOrder: 0)
+        let fixture = try StateFixture(tasks: [task])
+        defer { fixture.cleanUp() }
+        let appState = try AppState(storage: fixture.storage)
+
+        for blank in ["", "   ", "\n"] {
+            appState.updateTaskTitle(task.id, title: blank)
+            #expect(appState.task(for: task.id)?.title == "元の名前")
+        }
+
+        appState.updateTaskTitle(task.id, title: "  新しい名前 ")
+        #expect(appState.task(for: task.id)?.title == "新しい名前")
+        #expect(try fixture.storage.load().tasks.first?.title == "新しい名前")
+    }
+
+    @Test func newProjectGetsLeastUsedActiveColor() throws {
+        var archived = makeProject(name: "Archived", sortOrder: 1)
+        archived.color = .green
+        archived.archivedAt = .now
+        let fixture = try StateFixture(projects: [makeProject(name: "Blue", sortOrder: 0), archived])
+        defer { fixture.cleanUp() }
+        let appState = try AppState(storage: fixture.storage)
+
+        // アーカイブ済みの色は空きとして扱う
+        appState.addProject(name: "次")
+        #expect(appState.projects.last?.color == .green)
+
+        let used: [ProjectColorToken] = ProjectColorToken.allCases.filter { $0 != .indigo }
+        #expect(ProjectColorToken.leastUsed(in: used) == .indigo)
+    }
+
+    @Test func dueLabelsFollowReferenceDate() throws {
+        let calendar = Calendar.current
+        let reference = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 10, hour: 12)))
+        let nextDay = try #require(calendar.date(byAdding: .day, value: 1, to: reference))
+        let previousDay = try #require(calendar.date(byAdding: .day, value: -1, to: reference))
+        var task = makeTask(title: "期限", sortOrder: 0)
+
+        task.dueDate = reference
+        #expect(task.dueDateLabel(referenceDate: reference) == "今日")
+        #expect(task.dueUrgency(referenceDate: reference) == .dueToday)
+
+        task.dueDate = nextDay
+        #expect(task.dueDateLabel(referenceDate: reference) == "明日")
+        #expect(task.dueUrgency(referenceDate: reference) == .none)
+        // 日付をまたいだ後は、同じ期限が「今日」になる
+        #expect(task.dueDateLabel(referenceDate: nextDay) == "今日")
+
+        task.dueDate = previousDay
+        #expect(task.dueUrgency(referenceDate: reference) == .overdue)
+    }
+}
+
 private struct StateFixture {
     let storage: LocalStore
     let directoryURL: URL
