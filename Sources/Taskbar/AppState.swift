@@ -291,8 +291,11 @@ final class AppState: ObservableObject {
     }
 
     func updateTaskTitle(_ taskID: UUID, title: String) {
-        guard let index = tasks.firstIndex(where: { $0.id == taskID }) else { return }
-        tasks[index].title = title
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedTitle.isEmpty,
+              let index = tasks.firstIndex(where: { $0.id == taskID }),
+              tasks[index].title != trimmedTitle else { return }
+        tasks[index].title = trimmedTitle
         persist()
     }
 

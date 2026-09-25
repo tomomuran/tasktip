@@ -8,6 +8,8 @@ final class PopoverUIState: ObservableObject {
     @Published var isPopoverOpen = false
     @Published var hotKeyName = GlobalHotKey.Shortcut.optionSpace.displayName
     @Published var isHotKeyRegistered = false
+    // 終了は入力欄のフォーカスを外さずに進むため、未確定の下書きをここに控えて終了時に確定させる
+    var pendingTitleEdit: (taskID: UUID, title: String)?
 }
 
 @MainActor
@@ -27,6 +29,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         configure()
         bindState()
         installHotKey()
+    }
+
+    func commitPendingEdits() {
+        guard let edit = popoverUIState.pendingTitleEdit else { return }
+        popoverUIState.pendingTitleEdit = nil
+        appState.updateTaskTitle(edit.taskID, title: edit.title)
     }
 
     private func installHotKey() {

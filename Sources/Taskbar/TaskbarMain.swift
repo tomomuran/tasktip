@@ -36,6 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    // 終了ボタン・⌘Q・ログアウトのどの経路もここを通る
     func applicationWillTerminate(_ notification: Notification) {
+        statusItemController?.commitPendingEdits()
     }
 }

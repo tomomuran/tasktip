@@ -246,7 +246,10 @@ private struct TaskRowReference: Identifiable {
 
 private struct TaskRowView: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var popoverUIState: PopoverUIState
     @State private var isHovering = false
+    @State private var draftTitle = ""
+    @FocusState private var isTitleFocused: Bool
     // 削除でストアから消えた後も exit transition 中は描画が続くため、
     // 親から受け取ったスナップショットで表示する（appState を都度引くと EmptyView に潰れる）
     let task: TaskItem
@@ -261,17 +264,32 @@ private struct TaskRowView: View {
             checkButton
 
             VStack(alignment: .leading, spacing: 6) {
-                TextField(
-                    "タスク名",
-                    text: Binding(
-                        get: { appState.task(for: task.id)?.title ?? task.title },
-                        set: { appState.updateTaskTitle(task.id, title: $0) }
-                    )
-                )
-                .textFieldStyle(.plain)
-                .font(.system(size: 14, weight: .medium))
-                .strikethrough(task.isCompleted)
-                .foregroundStyle(task.isCompleted ? .secondary : .primary)
+                // 入力中は下書きに持ち、確定時だけ保存する。空欄で確定したら元の名前に戻す
+                TextField("タスク名", text: $draftTitle)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14, weight: .medium))
+                    .strikethrough(task.isCompleted)
+                    .foregroundStyle(task.isCompleted ? .secondary : .primary)
+                    .focused($isTitleFocused)
+                    .onSubmit(commitTitle)
+                    .onAppear { draftTitle = task.title }
+                    .onDisappear(perform: commitTitle)
+                    .onChange(of: draftTitle) { _, newDraft in
+                        guard isTitleFocused else { return }
+                        popoverUIState.pendingTitleEdit = (task.id, newDraft)
+                    }
+                    .onChange(of: task.title) { _, newTitle in
+                        guard !isTitleFocused else { return }
+                        draftTitle = newTitle
+                    }
+                    .onChange(of: isTitleFocused) { _, isFocused in
+                        guard !isFocused else { return }
+                        commitTitle()
+                    }
+                    .onChange(of: popoverUIState.isPopoverOpen) { _, isOpen in
+                        guard !isOpen else { return }
+                        commitTitle()
+                    }
 
                 metaRow
             }
@@ -302,6 +320,20 @@ private struct TaskRowView: View {
                 isHovering = hovering
             }
         }
+    }
+
+    private func commitTitle() {
+        if popoverUIState.pendingTitleEdit?.taskID == task.id {
+            popoverUIState.pendingTitleEdit = nil
+        }
+        let storedTitle = appState.task(for: task.id)?.title ?? task.title
+        let trimmed = draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            draftTitle = storedTitle
+            return
+        }
+        appState.updateTaskTitle(task.id, title: trimmed)
+        draftTitle = trimmed
     }
 
     private var checkButton: some View {
