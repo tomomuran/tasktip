@@ -24,6 +24,11 @@ struct PopoverRootView: View {
     var body: some View {
         VStack(spacing: 12) {
             header
+
+            if let saveFailureMessage = appState.saveFailureMessage {
+                saveFailureBanner(saveFailureMessage)
+            }
+
             quickAddBar
 
             HStack(alignment: .top, spacing: 12) {
@@ -130,6 +135,27 @@ struct PopoverRootView: View {
             .accessibilityLabel("閉じる")
             .help("閉じる")
         }
+    }
+
+    private func saveFailureBanner(_ message: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.red)
+
+            Text("変更を保存できていません。空き容量や保存先の権限を確認してください。次の変更時にもう一度保存します")
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .help(message)
+        .accessibilityElement(children: .combine)
     }
 
     // ポップオーバー表示中はチップ順を固定し、最近使った順は次回オープン時に反映する

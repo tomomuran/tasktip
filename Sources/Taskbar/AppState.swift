@@ -20,6 +20,8 @@ final class AppState: ObservableObject {
     @Published var selectedProjectID: UUID?
     @Published private(set) var pomodoro: PomodoroState
     @Published private(set) var undoableDeletion: UndoableDeletion?
+    // 保存は毎回全体を書き出すため、次の保存が成功すれば失敗分も取り戻せる
+    @Published private(set) var saveFailureMessage: String?
 
     private let storage: LocalStore
     private let pomodoroController: PomodoroController
@@ -565,8 +567,12 @@ final class AppState: ObservableObject {
 
         do {
             try storage.save(snapshot)
+            if saveFailureMessage != nil {
+                saveFailureMessage = nil
+            }
         } catch {
             NSLog("Failed to persist state: \(error.localizedDescription)")
+            saveFailureMessage = error.localizedDescription
         }
     }
 

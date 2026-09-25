@@ -310,7 +310,22 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
         let title = NSMutableAttributedString()
 
+        if appState.saveFailureMessage != nil {
+            title.append(
+                NSAttributedString(
+                    string: "⚠︎ 未保存",
+                    attributes: [
+                        .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
+                        .foregroundColor: NSColor.systemRed,
+                    ]
+                )
+            )
+        }
+
         if let timerSegment = pomodoroSegment() {
+            if title.length > 0 {
+                title.append(NSAttributedString(string: "  ", attributes: textAttributes))
+            }
             title.append(timerSegment)
         }
 
@@ -407,6 +422,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     private func menuBarTooltip() -> String {
         var lines: [String] = []
+
+        if let saveFailureMessage = appState.saveFailureMessage {
+            lines.append("変更を保存できていません: \(saveFailureMessage)")
+        }
 
         if appState.pomodoro.phase != .idle {
             let status = "\(appState.pomodoroStatusTitle) \(appState.pomodoro.remainingSeconds.mmssString)"
