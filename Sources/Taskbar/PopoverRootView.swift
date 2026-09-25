@@ -62,6 +62,11 @@ struct PopoverRootView: View {
         .onChange(of: appState.selectedProjectID) { _, _ in
             syncProjectSelectionWithFilter()
         }
+        // 前日に作られた初期値のまま期限をオンにすると、過去の日付が入ってしまう
+        .onChange(of: hasDueDate) { _, isOn in
+            guard isOn, dueDate < Calendar.current.startOfDay(for: Date()) else { return }
+            dueDate = Date()
+        }
         .onChange(of: popoverUIState.isPopoverOpen) { _, isOpen in
             isQuickAddFocused = isOpen
             if isOpen {

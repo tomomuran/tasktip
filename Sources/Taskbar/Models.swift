@@ -223,11 +223,12 @@ extension TaskItem {
         guard let dueDate else { return "期限なし" }
 
         let calendar = Calendar.current
-        if calendar.isDateInToday(dueDate) {
+        if calendar.isDate(dueDate, inSameDayAs: referenceDate) {
             return "今日"
         }
 
-        if calendar.isDateInTomorrow(dueDate) {
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: referenceDate),
+           calendar.isDate(dueDate, inSameDayAs: tomorrow) {
             return "明日"
         }
 
@@ -242,7 +243,7 @@ extension TaskItem {
             return .overdue
         }
 
-        if calendar.isDateInToday(dueDate) {
+        if calendar.isDate(dueDate, inSameDayAs: referenceDate) {
             return .dueToday
         }
 

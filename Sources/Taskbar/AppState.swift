@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 import UserNotifications
@@ -26,6 +27,7 @@ final class AppState: ObservableObject {
     private let storage: LocalStore
     private let pomodoroController: PomodoroController
     private var undoExpiryTask: Task<Void, Never>?
+    private var dayChangeObservation: AnyCancellable?
 
     init(storage: LocalStore = LocalStore()) throws {
         let persisted = try storage.load()
@@ -46,6 +48,21 @@ final class AppState: ObservableObject {
         }
 
         normalizeBootstrapState()
+        observeDayChanges()
+    }
+
+    // 「今日」「期限超過」などは描画時に計算するため、日付が変わったら描き直させる
+    private func observeDayChanges() {
+        dayChangeObservation = Publishers.Merge(
+            NotificationCenter.default.publisher(for: .NSCalendarDayChanged),
+            NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.objectWillChange.send()
+            }
+        }
     }
 
     var selectedProjectName: String {
