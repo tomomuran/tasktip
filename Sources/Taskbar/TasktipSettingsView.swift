@@ -272,8 +272,7 @@ struct TasktipSettingsView: View {
                 } label: {
                     controlBox(systemName: "ellipsis")
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
+                .labelStyledMenu()
                 .fixedSize()
                 .help("プロジェクト操作")
             }
@@ -313,8 +312,7 @@ struct TasktipSettingsView: View {
                     .stroke(project.color.accentColor.opacity(0.5), lineWidth: 1)
             )
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
+        .labelStyledMenu()
         .fixedSize()
         .accessibilityLabel("プロジェクト色")
         .accessibilityValue(project.color.displayName)

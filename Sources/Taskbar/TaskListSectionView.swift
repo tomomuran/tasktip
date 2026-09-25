@@ -360,8 +360,7 @@ private struct TaskRowView: View {
                 showsChevron: true
             )
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
+        .labelStyledMenu()
         .fixedSize()
         .accessibilityLabel("期限: \(task.dueDateLabel())")
         .help("期限を変更")
@@ -404,8 +403,7 @@ private struct TaskRowView: View {
                 showsChevron: true
             )
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
+        .labelStyledMenu()
         .fixedSize()
         .accessibilityLabel("プロジェクト: \(project?.name ?? "未分類")")
         .help("プロジェクトを変更")

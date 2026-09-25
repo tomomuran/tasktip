@@ -118,8 +118,7 @@ struct PopoverRootView: View {
                     .font(.system(size: 13, weight: .medium))
                     .modifier(IconHoverBackground())
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
+            .labelStyledMenu()
             .fixedSize()
             .accessibilityLabel("その他の操作")
             .help("その他")
@@ -288,8 +287,7 @@ struct PopoverRootView: View {
                 showsChevron: true
             )
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
+        .labelStyledMenu()
         .fixedSize()
         .accessibilityLabel("アーカイブ済みプロジェクトを追加先に選択")
         .help("アーカイブ済みプロジェクトに追加")

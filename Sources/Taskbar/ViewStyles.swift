@@ -141,6 +141,13 @@ struct PillLabel: View {
 }
 
 extension View {
+    // .borderlessButton の Menu はラベルを文字とアイコンだけに変換し、背景・枠・ホバー装飾を捨てる
+    func labelStyledMenu() -> some View {
+        menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+    }
+
     func iconCircle(
         size: CGFloat,
         isHovering: Bool,

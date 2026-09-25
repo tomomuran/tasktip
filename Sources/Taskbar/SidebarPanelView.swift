@@ -215,8 +215,7 @@ struct SidebarPanelView: View {
                     .fill(prominent ? Theme.accentFill : Theme.controlFill)
             )
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
+        .labelStyledMenu()
         .disabled(appState.pomodoroCandidateTasks.isEmpty)
         .opacity(appState.pomodoroCandidateTasks.isEmpty ? 0.45 : 1)
         .accessibilityLabel(title)
