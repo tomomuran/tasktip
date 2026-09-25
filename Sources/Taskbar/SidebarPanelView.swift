@@ -66,7 +66,7 @@ struct SidebarPanelView: View {
 
                     Text(appState.pomodoroStatusSummary)
                         .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -132,7 +132,7 @@ struct SidebarPanelView: View {
                 .foregroundStyle(.secondary)
 
             ScrollView(showsIndicators: activeProjects.count > 4) {
-                VStack(spacing: 4) {
+                VStack(spacing: 2) {
                     ProjectFilterRow(
                         title: "すべて",
                         color: .secondary,
@@ -270,7 +270,7 @@ private struct ProjectFilterRow: View {
                         .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 8)
+                .padding(.vertical, 6)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(isSelected ? color.opacity(0.16) : (isHovering ? Theme.hoverFill : Color.clear))

@@ -15,6 +15,8 @@ struct PopoverRootView: View {
     let onClose: () -> Void
     let onQuit: () -> Void
 
+    private static let chipFadeWidth: CGFloat = 24
+
     private var canSubmitTask: Bool {
         !newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -34,6 +36,8 @@ struct PopoverRootView: View {
         }
         .padding(16)
         .frame(width: Theme.popoverContentSize.width, height: Theme.popoverContentSize.height, alignment: .top)
+        // 標準の半透明素材だと後ろのウィンドウの文字が薄いカード越しに読めてしまう
+        .background(Color(nsColor: .windowBackgroundColor))
         .overlay(alignment: .bottom) {
             if let deletion = appState.undoableDeletion {
                 UndoToast(deletion: deletion) {
@@ -77,11 +81,6 @@ struct PopoverRootView: View {
             Text("Tasktip")
                 .font(.system(size: 16, weight: .bold, design: .rounded))
                 .help(popoverUIState.isHotKeyRegistered ? "\(popoverUIState.hotKeyName) で開閉できます" : "Tasktip")
-
-            Text("未完了 \(appState.incompleteVisibleTasks.count)")
-                .font(.system(size: 12, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
 
             if appState.overdueCount > 0 {
                 PillLabel(
@@ -209,7 +208,16 @@ struct PopoverRootView: View {
                         }
                     }
                     .padding(.vertical, 1)
+                    // 末尾まで送ったときに最後のチップがぼかしに掛からない余白
+                    .padding(.trailing, Self.chipFadeWidth)
                 }
+                .mask(
+                    HStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: Self.chipFadeWidth)
+                    }
+                )
 
                 Spacer(minLength: 0)
 

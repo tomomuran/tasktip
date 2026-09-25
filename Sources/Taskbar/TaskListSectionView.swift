@@ -288,7 +288,7 @@ private struct TaskRowView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(borderColor, lineWidth: 1)
+                .stroke(Theme.cardStroke, lineWidth: 1)
         )
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onTapGesture {
@@ -323,11 +323,10 @@ private struct TaskRowView: View {
     private var metaRow: some View {
         HStack(spacing: 6) {
             projectMenu
+            // 期限なしは情報がないため、ホバー中だけ設定の入口として出す
             dueDateMenu
-
-            if task.isActive && !task.isCompleted {
-                PillLabel(icon: "pin.fill", title: "メニューバー", tint: Theme.accent)
-            }
+                .opacity(task.dueDate != nil || isHovering ? 1 : 0)
+                .allowsHitTesting(task.dueDate != nil || isHovering)
 
             Spacer(minLength: 0)
         }
@@ -451,17 +450,9 @@ private struct TaskRowView: View {
 
     private var backgroundFill: Color {
         if task.isActive && !task.isCompleted {
-            return Theme.accent.opacity(isHovering ? 0.14 : 0.10)
+            return Theme.accent.opacity(isHovering ? 0.11 : 0.07)
         }
 
         return Color.primary.opacity(isHovering ? 0.07 : 0.04)
-    }
-
-    private var borderColor: Color {
-        if task.isActive && !task.isCompleted {
-            return Theme.accent.opacity(0.4)
-        }
-
-        return Theme.cardStroke
     }
 }
