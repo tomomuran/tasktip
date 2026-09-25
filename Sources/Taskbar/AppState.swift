@@ -391,7 +391,7 @@ final class AppState: ObservableObject {
         let project = ProjectPreset(
             id: UUID(),
             name: trimmedName,
-            color: ProjectColorToken.nextColor(after: projects.count),
+            color: ProjectColorToken.leastUsed(in: projects.filter { !$0.isArchived }.map(\.color)),
             sortOrder: (projects.map(\.sortOrder).max() ?? -1) + 1
         )
 

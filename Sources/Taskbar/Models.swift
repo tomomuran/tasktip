@@ -2,38 +2,46 @@ import AppKit
 import Foundation
 import SwiftUI
 
+// rawValue は保存データのキー。並びは色メニューの表示順
 enum ProjectColorToken: String, Codable, CaseIterable {
-    case blue
-    case green
+    case red
     case orange
+    case yellow
+    case green
+    case teal
+    case blue
+    case indigo
+    case purple
     case pink
+    case brown
     case slate
 
     var accentColor: Color {
-        switch self {
-        case .blue:
-            return Color(nsColor: .systemBlue)
-        case .green:
-            return Color(nsColor: .systemGreen)
-        case .orange:
-            return Color(nsColor: .systemOrange)
-        case .pink:
-            return Color(nsColor: .systemPink)
-        case .slate:
-            return Color(nsColor: .systemGray)
-        }
+        Color(nsColor: nsColor)
     }
 
     var nsColor: NSColor {
         switch self {
-        case .blue:
-            return .systemBlue
-        case .green:
-            return .systemGreen
+        case .red:
+            return .systemRed
         case .orange:
             return .systemOrange
+        case .yellow:
+            return .systemYellow
+        case .green:
+            return .systemGreen
+        case .teal:
+            return .systemTeal
+        case .blue:
+            return .systemBlue
+        case .indigo:
+            return .systemIndigo
+        case .purple:
+            return .systemPurple
         case .pink:
             return .systemPink
+        case .brown:
+            return .systemBrown
         case .slate:
             return .systemGray
         }
@@ -41,22 +49,42 @@ enum ProjectColorToken: String, Codable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .blue:
-            return "ブルー"
-        case .green:
-            return "グリーン"
+        case .red:
+            return "レッド"
         case .orange:
             return "オレンジ"
+        case .yellow:
+            return "イエロー"
+        case .green:
+            return "グリーン"
+        case .teal:
+            return "ティール"
+        case .blue:
+            return "ブルー"
+        case .indigo:
+            return "インディゴ"
+        case .purple:
+            return "パープル"
         case .pink:
             return "ピンク"
+        case .brown:
+            return "ブラウン"
         case .slate:
             return "スレート"
         }
     }
 
-    static func nextColor(after count: Int) -> ProjectColorToken {
-        let palette = Self.allCases
-        return palette[count % palette.count]
+    // 使用数が最も少ない色を選ぶ。同数なら割当順で決める
+    private static let assignmentOrder: [ProjectColorToken] = [
+        .blue, .green, .orange, .purple, .pink, .teal, .red, .indigo, .yellow, .brown, .slate,
+    ]
+
+    static func leastUsed(in usedColors: [ProjectColorToken]) -> ProjectColorToken {
+        var usage: [ProjectColorToken: Int] = [:]
+        for color in usedColors {
+            usage[color, default: 0] += 1
+        }
+        return assignmentOrder.min { usage[$0, default: 0] < usage[$1, default: 0] } ?? .blue
     }
 }
 
